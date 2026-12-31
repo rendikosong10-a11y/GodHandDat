@@ -1,0 +1,30 @@
+name: Rakit APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Rakit
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
+          mkdir obj dex
+          $BT/aapt2 link -o base.apk -I $JAR --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34
+          javac --release 11 -classpath $JAR -d obj Dat.java Main.java
+          $BT/d8 --lib $JAR --min-api 26 --output dex $(find obj -name '*.class')
+          zip -j base.apk dex/classes.dex
+          $BT/zipalign -f 4 base.apk aligned.apk
+          keytool -genkeypair -keystore k.jks -storepass rahasia123 -keypass rahasia123 -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname CN=NNOELXD
+          $BT/apksigner sign --ks k.jks --ks-pass pass:rahasia123 --out DAT_SEMUA.apk aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DAT_SEMUA
+          path: DAT_SEMUA.apk
